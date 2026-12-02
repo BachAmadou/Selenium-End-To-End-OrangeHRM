@@ -11,6 +11,7 @@ import org.openqa.selenium.support.ui.ExpectedConditions;
 import org.openqa.selenium.support.ui.WebDriverWait;
 
 import com.orangeHRM.base.BaseClass;
+import com.orangeHRM.utilities.ExtentManager;
 
 public class ActionDriver {
 
@@ -31,9 +32,11 @@ public class ActionDriver {
 		try {
 			waitForElementToBeClickable(by); // wait until it is clickable
 			driver.findElement(by).click();
+			ExtentManager.logStep("clicked on element: " + elementDescription); // lesson: extent report
 			logger.info("Clicked an element --> " + elementDescription); // to display the name of the element
 		} catch (Exception e) {
 			System.out.println("Unable to click element: " + e.getMessage());
+			ExtentManager.logFailure(BaseClass.getDriver(), "unable to clicked on element: ",  elementDescription + "_unable to click"); // lesson: extent report
 			logger.error("Unable to click element");
 		}
 	}
@@ -71,9 +74,11 @@ public class ActionDriver {
 			String actualText = driver.findElement(by).getText();
 			if(expectedText.equals(actualText)) {
 				logger.info("Text are matching: " + actualText + "equals" + expectedText);
+				ExtentManager.logStepWithScreenshot(BaseClass.getDriver(), "Compare Text", "Text verified successfully!" + expectedText + "equals" + actualText); // lesson: extent report
 				return true;
 			} else {
 				logger.error("Texts are not matching: " + actualText + "not equals" + expectedText);
+				ExtentManager.logFailure(BaseClass.getDriver(), "Compare Text", "Text comparison failed!" + expectedText + "not equals" + actualText); // lesson: extent report
 				return false;
 			}
 		} catch (Exception e) {
@@ -104,9 +109,12 @@ public class ActionDriver {
 		try {
 			waitForElementToBeVisible(by);
 			logger.info("Element is displayed: " + getElementDescription(by));
+			ExtentManager.logStep("Element is displayed " + getElementDescription(by)); // lesson: extent report
+			ExtentManager.logStepWithScreenshot(BaseClass.getDriver(), "Element is displayed", "Element is displayed" + getElementDescription(by));
 			return driver.findElement(by).isDisplayed();
 		} catch (Exception e) {
 			logger.error("Element is not displayed " + e.getMessage());
+			ExtentManager.logFailure(BaseClass.getDriver(), "Element is not displayed ", "Element is not displayed" + getElementDescription(by)); // lesson: extent report
 			return false;
 		}
 	}

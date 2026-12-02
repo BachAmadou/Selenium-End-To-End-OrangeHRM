@@ -17,13 +17,21 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.BeforeSuite;
 
 import com.orangeHRM.actiondriver.ActionDriver;
+import com.orangeHRM.utilities.ExtentManager;
 import com.orangeHRM.utilities.LoggerManager;
 
 public class BaseClass {
 	
 	protected static Properties prop;
-	protected static WebDriver driver;
-	private static ActionDriver actionDriver;
+	//protected static WebDriver driver;
+	//private static ActionDriver actionDriver;
+	
+	// I commented the above variables: WebDriver and ActionDriver, 
+	// and integrate them in ThreadLocal. ThreadLocal allows parallel execution
+	private static ThreadLocal<WebDriver> driver = new ThreadLocal<>();
+	private static ThreadLocal<ActionDriver> actionDriver = new ThreadLocal<>();
+	
+	
 	public static final Logger logger = LoggerManager.getLogger(BaseClass.class);
 	
 	@BeforeSuite
@@ -33,11 +41,9 @@ public class BaseClass {
 		FileInputStream fis = new FileInputStream("src/main/resources/config.properties");
 		prop.load(fis);	
 		logger.info("Config.properties file loaded");
-		logger.trace("Trace message");
-		logger.error("This is an error message");
-		logger.debug("This is a debug message");
-		logger.fatal("This is a fatal message");
-		logger.warn("This is a warn message");
+		
+		// Start the extent report
+		ExtentManager.getReporter();
 	}
 	
 	@BeforeMethod
@@ -49,10 +55,15 @@ public class BaseClass {
 		logger.info("WebDriver initialized and browser maximized");
 		
 		// Initialize actionDriver only once(Singleton design)
-		if(actionDriver == null) {
-			actionDriver = new ActionDriver(driver);
-			logger.info("ActioinDriver instance is created.");
-		}
+		//if(actionDriver == null) {
+	//		actionDriver = new ActionDriver(driver);
+	//		logger.info("ActioinDriver instance is created." + Thread.currentThread().getId());
+	//	}
+		
+		
+		// Initialize actionDriver for the current Thread
+		actionDriver.set(new ActionDriver(getDriver()));
+		logger.info("ActionDriver initialized for thread: " + Thread.currentThread().getId());
 	}
 	
 	// Initialize the webDriver based on browser defined in config.properties file
@@ -61,12 +72,18 @@ public class BaseClass {
 		
 		if(browser.equalsIgnoreCase("chrome")) {
 			logger.info("ChromeDriver instance is created");
-			driver = new ChromeDriver();
+			//driver = new ChromeDriver();
+			driver.set(new ChromeDriver()); // this is for ThreadLocal (lesson: ThreadLocal)
+			ExtentManager.registerDriver(getDriver()); // this is for extent manager (lesson: Extent report)
 		} else if (browser.equalsIgnoreCase("firefox")) {
-			driver = new FirefoxDriver();
+			//driver = new FirefoxDriver();
+			driver.set(new FirefoxDriver()); // this is for ThreadLocal (lesson: ThreadLocal)
+			ExtentManager.registerDriver(getDriver()); // this is for extent manager (lesson: Extent report)
 			logger.info("FirefoxDriver instance is created");
 		} else if (browser.equalsIgnoreCase("edge")) {
-			driver = new EdgeDriver();
+			//driver = new EdgeDriver();
+			driver.set(new EdgeDriver()); // this is for ThreadLocal (lesson: ThreadLocal)
+			ExtentManager.registerDriver(getDriver()); // this is for extent manager (lesson: Extent report)
 			logger.info("EdgeDriver instance is created");
 		} else {
 			throw new IllegalArgumentException("Browser Not Supported:" + browser);
@@ -76,14 +93,14 @@ public class BaseClass {
 	private void configureBrowser() {
 	// Implicit Wait
 		int implicitWait = Integer.parseInt(prop.getProperty("implicitWait"));
-		driver.manage().timeouts().implicitlyWait(Duration.ofSeconds(implicitWait));
+		getDriver().manage().timeouts().implicitlyWait(Duration.ofSeconds(implicitWait));
 	
 		// Maximize the driver
-		driver.manage().window().maximize();
+		driver.get().manage().window().maximize(); //we can also use driver.get()
 		
 		// Navigate to the URL
 		try {
-			driver.get(prop.getProperty("url"));
+			getDriver().get(prop.getProperty("url"));
 		} catch (Exception e) {
 			System.out.println("Failed to navigate to the url:" + e.getMessage());
 		}
@@ -91,16 +108,19 @@ public class BaseClass {
 	
 	@AfterMethod
 	public void tearDown() {
-		if(driver != null) {
+		if(getDriver() != null) {
 			try {
-				driver.quit();
+				getDriver().quit();
 			} catch (Exception e) {
 				System.out.println("Unable to quit the browser:" + e.getMessage());
 			}
 		}
 		logger.info("WebDriver instance is closed");
-		driver = null;
-		actionDriver = null;
+		driver.remove();
+		actionDriver.remove();
+		//driver = null;
+		//actionDriver = null;
+		ExtentManager.endTest(); // lesson: extent report
 	}
 	
 	// Getter method for prop
@@ -116,25 +136,25 @@ public class BaseClass {
 	
 	// Getter method for WebDriver
 	public static WebDriver getDriver() {
-		if(driver == null) {
+		if(driver.get() == null) { // Added .get(), to get ThreadLocal
 			System.out.println("WedDriver is not initialized");
 			throw new IllegalStateException("WebDriver is not initialized");
 		}
-		return driver;
+		return driver.get(); // Added .get() to get ThreadLocal
 	}
 	
 	// Getter method for ActionDriver
 		public static ActionDriver getActionDriver() {
-			if(actionDriver == null) {
+			if(actionDriver.get() == null) {// Added .get(), to get ThreadLocal
 				System.out.println("ActionDriver is not initialized");
 				throw new IllegalStateException("ActionDriver is not initialized");
 			}
-			return actionDriver;
+			return actionDriver.get(); // Added .get(), to get ThreadLocal
 		}
 	
 	
 	// Driver setter method
-	public void setDriver(WebDriver driver) {
+	public void setDriver(ThreadLocal<WebDriver> driver) {
 		this.driver = driver;
 	}
 	
